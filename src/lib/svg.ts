@@ -42,6 +42,11 @@ function parseSvg(source: string): XMLDocument {
   if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source) || /<\?(?!xml(?:\s|\?>))/i.test(source)) {
     throw new SvgError('Document declarations, entities, and stylesheets are unsupported. Export a plain static SVG.');
   }
+  // Chromium checks CSP for event-handler attributes while parsing, even in a detached document.
+  // Reject them first so hostile input never reaches the parser; validateStructure still checks parsed names.
+  if (/[\s"']on[\w.:-]*\s*=\s*["']/i.test(source)) {
+    throw new SvgError('Event handlers and scripts are unsupported. Export a static SVG without active content.');
+  }
   const document = new DOMParser().parseFromString(source, 'image/svg+xml');
   if (document.getElementsByTagName('parsererror').length || document.documentElement?.localName !== 'svg') {
     throw new SvgError('This is not valid SVG XML. Check the markup and include one root <svg> element.', 'VALIDATION_ERROR');

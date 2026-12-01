@@ -70,7 +70,9 @@ test('gradient/mask file completes a real validated download with preserved meta
 test('all hostile fixtures are rejected before preview, execution, or network access', async ({ page }) => {
   const dialogs: string[] = [];
   const externalRequests: string[] = [];
+  const consoleErrors: string[] = [];
   page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
+  page.on('console', message => { if (/content security policy|content-security-policy/i.test(message.text())) consoleErrors.push(message.text()); });
   page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:4173/')) externalRequests.push(request.url()); });
   await page.goto('/');
   for (const fixture of hostileSvgs) {
@@ -85,6 +87,8 @@ test('all hostile fixtures are rejected before preview, execution, or network ac
   }
   expect(dialogs).toEqual([]);
   expect(externalRequests).toEqual([]);
+  // Hostile markup is rejected before parsing, so it never even triggers a (blocked) CSP check.
+  expect(consoleErrors).toEqual([]);
 });
 
 test('UTF-8 metrics, exact input limit, unsupported files, and failure recovery', async ({ page }) => {
